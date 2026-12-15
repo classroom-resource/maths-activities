@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <title>Algebra tiles</title>
-<meta name="claude:search" content="Interactive algebra tiles for a classroom whiteboard. Type an equation such as x + 5 = 10 and the page draws it as coloured tiles, then reveals the steps to solve it one at a time, by zero pairs or by taking away. Teachers can type their own next step. Makes PDF worksheets and worked solutions. White board with green controls; a maths manipulative and equation solver.">
+<meta name="claude:search" content="Interactive algebra tiles for a classroom whiteboard. Type an equation such as x + 5 = 10 and the page draws it as coloured tiles, then reveals the steps to solve it one at a time, by zero pairs or by taking away. Teachers can type their own next step, shown as matching bubbles under each side of the working. Makes PDF worksheets and worked solutions. White board with green controls; a maths manipulative and equation solver.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
 <style>
@@ -41,7 +41,7 @@ h1{font-size:22px;font-weight:600;line-height:1.1;margin:0 8px 0 0;color:var(--g
 </header>
 
 <style>
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,24vw);min-height:0}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,28vw);min-height:0}
 #board{background:var(--board);display:flex;flex-direction:column;min-height:0}
 #cap{padding:14px 20px 0;min-height:92px}
 #cap h2{margin:0;font-size:clamp(22px,2.4vw,36px);line-height:1.15;font-weight:600}
@@ -58,12 +58,19 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,24vw);
 @keyframes drop{from{opacity:0;transform:translateY(1.5px)}}@keyframes flip{50%{transform:scaleY(0)}}@keyframes fade{from{opacity:0}}
 aside{border-left:2px solid var(--line);overflow:auto;padding:14px 16px;background:var(--bg)}
 aside h2{font-size:18px;margin:0 0 6px;font-weight:600;color:var(--green)}
-#work{list-style:none;margin:0;padding:0}
-#work button{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:none;color:var(--ink);padding:7px 10px}
+/* one grid for the whole list, so every equals sign lines up */
+#work{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);font-size:var(--fs,30px)}
+#work li,#work button{display:grid;grid-column:1/-1;grid-template-columns:subgrid}
+#work button{border:0;border-radius:8px;background:none;color:var(--ink);padding:5px 8px;align-items:baseline;row-gap:8px;font-size:1em;line-height:1.25}
 #work button:hover{background:#e6eae6}#work .on button{background:var(--pale)}
-#work b{display:block;font-weight:500;font-size:clamp(20px,1.75vw,30px);line-height:1.25}
-#work span{font-size:15px;color:var(--soft)}
-#work .ans b{font-weight:600;font-size:clamp(26px,2.3vw,38px);color:var(--green)}
+#work b{font-weight:500;white-space:nowrap}#work b.l{text-align:right}#work b.r{text-align:left}#work b.e{padding:0 .35em}
+#work b.w,#work small{grid-column:1/-1;width:0;min-width:100%;text-align:center;white-space:normal;text-wrap:balance}
+#work small{font-size:15px;color:var(--soft);line-height:1.3}
+#work .o{justify-self:end;border:2px solid var(--ink);border-radius:50%;background:#fff;padding:.12em .7em .16em;font-size:.86em;white-space:nowrap}
+#work .o.r{grid-column:3;justify-self:start}#work .on .o{border-color:var(--green);color:var(--green)}
+#work .ans b{font-weight:600;color:var(--green)}
+#work .ans button{position:relative;padding-bottom:12px}#work .ans small{margin-top:4px}
+#work u{position:absolute;height:3px;background:var(--green)}
 footer{background:var(--pale);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 footer .go{font-size:20px;padding-inline:28px;min-height:50px}
 fieldset{display:flex;align-items:center;border:0;margin:0;padding:0}legend{float:left;padding:0 8px 0 0}
@@ -226,20 +233,21 @@ function builder(F,P){
     const neg=dl.every(t=>t.c<0),pos=dl.every(t=>t.c>0),inv=str(dl.map(t=>({d:t.d,c:-t.c})));
     const title=pos?'Add '+str(dl)+' to both sides':'Subtract '+(neg?inv:'('+inv+')')+' from both sides';
     const e=S(L)+dl.map(t=>term(t.c,t.d)).join('')+' = '+S(R)+dl.map(t=>term(t.c,t.d)).join('');
+    const op=dl.map(t=>term(t.c,t.d)).join('').trim();
     const has=(ts,t)=>ts.filter(u=>u.d===t.d&&u.s===-Math.sign(t.c)).length>=Math.abs(t.c);
     const say=q=>q.map(t=>pl(Math.abs(t.c),NAME[t.d][t.c<0?1:0])).join(' and '),opp=dl.map(t=>({d:t.d,c:-t.c}));
     if(METHOD==='take'&&dl.every(t=>has(L,t)&&has(R,t))){
       const cut=ts=>{const rest=[],bl=[];for(const d of new Set(ts.map(t=>t.d))){const g=ts.filter(t=>t.d===d),m=dl.find(t=>t.d===d),n=g.length-(m?Math.abs(m.c):0);
           rest.push(...g.slice(0,n));bl.push(...(m?[{k:'t',ts:g,n}]:blocks(g)))}return[rest,{top:bl,below:[]}]};
       const[l,lp]=cut(L),[r,rp]=cut(R);L=l;R=r;
-      add(title,'Take '+say(opp)+' away from each side.'+(pos?' Taking away a negative is the same as adding.':''),e,lp,rp,{mid:1});
+      add(title,'Take '+say(opp)+' away from each side.'+(pos?' Taking away a negative is the same as adding.':''),e,lp,rp,{mid:1,op});
       add('See what is left','',S(L)+' = '+S(R),top(L),top(R),{skip:1});return}
     const nl=dl.flatMap(t=>mk(t.d,t.c)),nr=dl.flatMap(t=>mk(t.d,t.c)),lp={top:blocks(L),below:blocks(nl)},rp={top:blocks(R),below:blocks(nr)};
     const a=cancel([...L,...nl]),z=cancel([...R,...nr]),pr=[...a.pairs,...z.pairs];L=a.left;R=z.left;
-    add(title,(METHOD==='take'?'Both sides do not have '+say(opp)+' to take away. Put '+say(dl)+' on each side instead.':'Put '+say(dl)+' on each side, so the two sides still match.'),e,lp,rp,{mid:1});
+    add(title,(METHOD==='take'?'Both sides do not have '+say(opp)+' to take away. Put '+say(dl)+' on each side instead.':'Put '+say(dl)+' on each side, so the two sides still match.'),e,lp,rp,{mid:1,op});
     add(pr.length?'Take out the zero pairs':'Put like tiles together',ids(new Map(pr.map(p=>[p.d,1]))),S(L)+' = '+S(R),{top:blocks(L),below:a.pairs},{top:blocks(R),below:z.pairs})};
   b.flip=()=>{L=L.map(t=>({...t,s:-t.s}));R=R.map(t=>({...t,s:-t.s}));br=false;
-    add('Flip every tile on both sides','Flipping a tile changes its sign. This multiplies both sides by −1.',S(L)+' = '+S(R),top(L),top(R),{flip:1})};
+    add('Flip every tile on both sides','Flipping a tile changes its sign. This multiplies both sides by −1.',S(L)+' = '+S(R),top(L),top(R),{flip:1,op:'× (−1)'})};
   const wr=(s,o,n)=>s==='0'?'0':/ [+−] /.test(s)?'('+s+')'+o+n:s+o+n;
   b.share=n=>{const b4=[S(L),S(R)];br=false;
     const cut=ts=>{const rows=Array.from({length:n},()=>[]);
@@ -247,11 +255,11 @@ function builder(F,P){
         rows.forEach((row,k)=>{row.push(...g.slice(k*w,k*w+w));if(m)row.push({id:++uid,d,s:g[0].s,f:m/n,m,n})})}
       return rows};
     const a=cut(L),z=cut(R),part=[...a[0],...z[0]].some(t=>t.f);L=a[0];R=z[0];
-    add('Share into '+n+' equal groups',(part?'The tiles do not share equally, so some have to be cut up. ':'')+'This divides both sides by '+n+'.',wr(b4[0],' ÷ ',n)+' = '+wr(b4[1],' ÷ ',n),{top:[{k:'g',rows:a.map(blocks)}],below:[]},{top:[{k:'g',rows:z.map(blocks)}],below:[]},{share:1,mid:1});
+    add('Share into '+n+' equal groups',(part?'The tiles do not share equally, so some have to be cut up. ':'')+'This divides both sides by '+n+'.',wr(b4[0],' ÷ ',n)+' = '+wr(b4[1],' ÷ ',n),{top:[{k:'g',rows:a.map(blocks)}],below:[]},{top:[{k:'g',rows:z.map(blocks)}],below:[]},{share:1,mid:1,op:'÷ '+n});
     add('Keep one of the groups','Every group is the same, so we only need one.',S(L)+' = '+S(R),top(L),top(R),{skip:1})};
   b.copy=n=>{const b4=[S(L),S(R)],dupe=ts=>Array.from({length:n},(_,k)=>k?ts.map(t=>({...t,id:++uid})):ts);br=false;
     const a=dupe(L),z=dupe(R),join=rs=>[...new Set(rs[0].map(t=>t.d))].flatMap(d=>rs.flat().filter(t=>t.d===d));L=join(a);R=join(z);
-    add('Make '+n+' copies of each side','This multiplies both sides by '+n+'.',wr(b4[0],' × ',n)+' = '+wr(b4[1],' × ',n),{top:[{k:'g',rows:a.map(blocks)}],below:[]},{top:[{k:'g',rows:z.map(blocks)}],below:[]},{share:1,mid:1});
+    add('Make '+n+' copies of each side','This multiplies both sides by '+n+'.',wr(b4[0],' × ',n)+' = '+wr(b4[1],' × ',n),{top:[{k:'g',rows:a.map(blocks)}],below:[]},{top:[{k:'g',rows:z.map(blocks)}],below:[]},{share:1,mid:1,op:'× '+n});
     add('Put the groups together','',S(L)+' = '+S(R),top(L),top(R))};
   b.swap=()=>{[L,R]=[R,L];add('Swap the two sides','The sides are equal, so they can be written either way round.',S(L)+' = '+S(R),top(L),top(R))};
 
@@ -304,7 +312,7 @@ function builder(F,P){
       if(o<0)add('No real solutions','A number multiplied by itself is never negative.','',top(L),top(R),{fin:1,ans:'No real solutions'});
       else if(!o)add('Solved','Only 0 × 0 makes 0.','',top(L),top(R),{fin:1,ans:V+' = 0'});
       else{const Q=whole?{top:[{k:'c',ts:O(),per:rt}],below:[]}:top(O());
-        add('Take the square root of both sides',whole?'The yellow tiles make a '+rt+' by '+rt+' square. Remember the negative answer too.':exact?w+' × '+w+' = '+v+'. Remember the negative answer too.':'The tiles will not make a perfect square, so the answer is a surd.','',left?top(L):Q,left?Q:top(R),{root:1,ans:exact?V+' = '+w+'  or  '+V+' = −'+w:V+' = ±√'+(v.includes('/')?'('+v+')':v),sub:whole?'':V+' is '+dec(rt)+' or −'+dec(rt).replace('about ','')})}}
+        add('Take the square root of both sides',whole?'The yellow tiles make a '+rt+' by '+rt+' square. Remember the negative answer too.':exact?w+' × '+w+' = '+v+'. Remember the negative answer too.':'The tiles will not make a perfect square, so the answer is a surd.','',left?top(L):Q,left?Q:top(R),{root:1,op:'√',ans:exact?V+' = '+w+'  or  '+V+' = −'+w:V+' = ±√'+(v.includes('/')?'('+v+')':v),sub:whole?'':V+' is '+dec(rt)+' or −'+dec(rt).replace('about ','')})}}
   }
   return b}
 
@@ -418,7 +426,7 @@ function lay(b){
       o.T.push({t:p,x,y,w,h,out:1},{t:m,x:x+dx,y:y+dy,w,h,out:1});
       o.D.push({k:'l',over:1,x1:x-.15,y1:y+dy+h+.15,x2:x+dx+w+.15,y2:y-.15});
       o.w=Math.max(o.w,x+dx+w);o.h=Math.max(o.h,y+dy+h)});return o}
-  if(b.k==='g'){const rs=b.rows.map(row),h=Math.max(b.rh||0,...rs.map(r=>r.h)),w=Math.max(...rs.map(r=>r.w)),o={w:w+.6,h:0,T:[],D:[]};
+  if(b.k==='g'){const rs=b.rows.map(r=>row(r)),h=Math.max(b.rh||0,...rs.map(r=>r.h)),w=Math.max(...rs.map(r=>r.w)),o={w:w+.6,h:0,T:[],D:[]};
     rs.forEach((r,k)=>{const y=k*(h+.9);shift(o,r,.3,y+.3+(h-r.h)/2);o.D.push({k:'b',x:0,y,w:w+.6,h:h+.6});o.h=y+h+.6});return o}
   if(b.k==='r'){const lw=b.B.length*.47+.7,o={w:0,h:0,T:[],D:[]},px=k=>k<b.p?k*(X+G):b.p*(X+G)+(k-b.p)*(1+G),py=k=>k<b.r?k*(X+G):b.r*(X+G)+(k-b.r)*(1+G);
     for(const key in b.t){const[x,y]=key.split(',').map(Number),w=x<b.p?X:1,h=y<b.r?X:1;o.T.push({t:b.t[key],x:lw+px(x),y:1.5+py(y),w,h});o.w=Math.max(o.w,lw+px(x)+w);o.h=Math.max(o.h,1.5+py(y)+h)}
@@ -457,6 +465,7 @@ function Pdf(){
   const me={page(){o=[];pages.push(o)},
     rect(x,y,w,h,fill,stroke,lw=1,dash){o.push('q',(dash?'['+dash+'] 0 d ':'')+n(lw)+' w '+(fill?rgb(fill)+' rg ':'')+(stroke?rgb(stroke)+' RG ':'')+[x,PH-y-h,w,h].map(n).join(' ')+' re '+(fill&&stroke?'B':fill?'f':'S'),'Q')},
     line(p,c,lw=1){o.push('q '+n(lw)+' w '+rgb(c)+' RG '+p.map(([x,y],k)=>n(x)+' '+n(PH-y)+(k?' l':' m')).join(' ')+' S Q')},
+    oval(x,y,w,h,c,lw=1){const a=w/2,b=h/2,k=.5523,X=x+a,Y=PH-y-b,q=(...v)=>v.map(n).join(' ');o.push('q '+n(lw)+' w '+rgb(c)+' RG '+q(X+a,Y)+' m '+q(X+a,Y+b*k,X+a*k,Y+b,X,Y+b)+' c '+q(X-a*k,Y+b,X-a,Y+b*k,X-a,Y)+' c '+q(X-a,Y-b*k,X-a*k,Y-b,X,Y-b)+' c '+q(X+a*k,Y-b,X+a,Y-b*k,X+a,Y)+' c S Q')},
     run(s,x,y,f,z,c){s.split(/([√²])/).forEach(t=>{if(t==='²'){x=me.run('2',x+z*.04,y-z*.36,'F1',z*.62,c);return}if(t==='√'){me.line([[x+z*.05,y-z*.3],[x+z*.15,y-z*.36],[x+z*.28,y],[x+z*.5,y-z*.75]],c,z*.06);x+=z*.52}
       else if(t){o.push('BT '+rgb(c)+' rg /'+f+' '+n(z)+' Tf '+n(x)+' '+n(PH-y)+' Td ('+enc(t)+') Tj ET');x+=tw(t,f,z)}});return x},
     width(s,z,f='F1'){return bits(s).reduce((a,[t,v])=>a+t.split(/([√²])/).reduce((q,u)=>q+(u==='√'?z*.52:u==='²'?z*.04+tw('2','F1',z*.62):tw(u,v?'F3':f,v?z*1.08:z)),0),0)},
@@ -492,7 +501,7 @@ function makePdf(list,opt){
       pdfTiles(d,p,PM+28,yy,u,opt.labels);y+=bh})}
   if(opt.s){head(opt.title+(opt.q?': worked solutions':''));
     qs.forEach((q,k)=>{V=q.v;const ps=q.F.map(place),al=span(ps),tW=315,u=Math.min(15,tW/(al.x1-al.x0),230/Math.max(...ps.map(p=>p.y1-p.y0))),tx=PM+tW+20,wT=W-tW-20;
-      const rows=q.F.map((f,j)=>{const p={...ps[j],x0:al.x0,x1:al.x1},th=d.lines(f.title,wT,10.5,'F2')*13.5+(f.eq?d.lines(f.eq,wT,14)*19:0)+(f.ans?d.lines(f.ans,wT,16,'F2')*22:0)+(f.sub?d.lines(f.sub,wT,10)*13:0)+d.lines(f.note||'',wT,9.5)*12.5;
+      const rows=q.F.map((f,j)=>{const p={...ps[j],x0:al.x0,x1:al.x1},th=d.lines(f.title,wT,10.5,'F2')*13.5+(f.op?29:0)+(f.eq&&!f.mid?d.lines(f.eq,wT,14)*19:0)+(f.ans?d.lines(f.ans,wT,16,'F2')*22:0)+(f.sub?d.lines(f.sub,wT,10)*13:0)+d.lines(f.note||'',wT,9.5)*12.5;
         return{f,p,h:Math.max((p.y1-p.y0)*u,th)+20}});
       const all=rows.reduce((a,r)=>a+r.h,30),need=all<PH-2*PM?all:30+rows[0].h+(rows[1]?rows[1].h:0);
       if(y>PM+60&&y+need>PH-PM+14){d.page();y=PM}
@@ -501,7 +510,8 @@ function makePdf(list,opt){
         if(j)d.line([[PM,y-9],[PM+W,y-9]],'#d5dad5',.7);
         pdfTiles(d,r.p,PM,y,u,opt.labels);
         let t=d.wrap(r.f.title,tx,y+10,wT,10.5,'#00642d','F2')+4;
-        if(r.f.eq&&!(r.f.ans&&r.f.eq===r.f.ans))t=d.wrap(r.f.eq,tx,t+2,wT,14,'#212121','F1');
+        if(r.f.op){const z=12,w=d.width(r.f.op,z)+20,x2=tx+Math.max(w+14,62);if(x2+w<=tx+wT+6)for(const bx of[tx,x2]){d.oval(bx,t-7,w,22,'#212121',1);d.text(r.f.op,bx+w/2,t+8.2,z,'#212121','F1','c')}else d.text(r.f.op+'  on both sides',tx,t+8,11);t+=29}
+        if(r.f.eq&&!r.f.mid&&!(r.f.ans&&r.f.eq===r.f.ans))t=d.wrap(r.f.eq,tx,t+2,wT,14,'#212121','F1');
         if(r.f.ans)t=d.wrap(r.f.ans,tx,t+3,wT,16,'#00642d','F2');
         if(r.f.sub)t=d.wrap(r.f.sub,tx,t-3,wT,10,'#212121','F1');
         if(r.f.note)d.wrap(r.f.note,tx,t-2,wT,9.5,'#555555','F1');
@@ -526,6 +536,8 @@ function load(src){
 function view(){const r=$('stage').getBoundingClientRect(),s=span(P),pad=.5;let w=s.x1-s.x0+2*pad,h=s.y1-s.y0+2*pad,x=s.x0-pad,y=s.y0-pad;
   if(!r.width||!r.height)return;const u=Math.min(72,r.width/w,r.height/h),W=r.width/u,H=r.height/u;
   $('svg').setAttribute('viewBox',[x-(W-w)/2,y-(H-h)/2,W,H].join(' '))}
+const fit=()=>{const w=$('work');let z=Math.max(20,Math.min(34,innerWidth*.021));do w.style.setProperty('--fs',z+'px');while(w.scrollWidth>w.clientWidth+1&&(z-=1)>=14);
+  const u=w.querySelector('u');if(u){const b=u.parentNode.querySelectorAll('.a'),g=document.createRange();g.setStartBefore(b[0].firstChild);g.setEndAfter(b[b.length-1].lastChild);const q=g.getBoundingClientRect(),o=u.parentNode.getBoundingClientRect();u.style.width=q.width+8+'px';u.style.left=q.left-o.left-4+'px';u.style.top=q.bottom-o.top+1+'px'}};
 const dsvg=o=>o.k==='t'?'<text class="d" x="'+o.x+'" y="'+(o.y+o.z*.34)+'" font-size="'+o.z+'" text-anchor="middle" fill="#212121">'+svgt(o.s)+'</text>':o.k==='b'?'<rect class="d" x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'" rx=".15" fill="none" stroke="#666" stroke-width=".06" stroke-dasharray=".25 .2"/>':'<line class="d" x1="'+o.x1+'" y1="'+o.y1+'" x2="'+o.x2+'" y2="'+o.y2+'" stroke="#212121" stroke-linecap="round" stroke-width="'+(o.over?.12:.06)+'"/>';
 const svgt=s=>bits(s).map(([t,i])=>i?'<tspan font-family="Cambria,Georgia,serif" font-style="italic">'+t+'</tspan>':esc(t)).join('');
 function draw(){
@@ -543,8 +555,16 @@ function draw(){
   seen.forEach((g,id)=>{if(!live.has(id)){g.remove();seen.delete(id)}});
   $('cap').children[0].innerHTML=hid?(F[0].R?'What equation do these tiles show?':'What expression do these tiles show?'):html(f.title);
   $('cap').children[1].innerHTML=hid?'':html(f.note||'');
-  $('work').innerHTML=hid?'':F.slice(0,at+1).map((q,k)=>{const prev=k?F[k-1].eq:'',same=q.eq===prev;
-    return'<li class="'+(k===at?'on ':'')+(q.ans?'ans':'')+'"><button data-k="'+k+'">'+(q.ans?'<b>'+html(q.ans)+'</b>'+(q.sub?'<span>'+html(q.sub)+'</span>':''):(q.eq&&!same?'<b>'+html(q.eq)+'</b>':'')+(k?'<span>'+html(q.title)+'</span>':''))+'</button></li>'}).join('');
+  /* bubbles for what was done to each side, then the new line; the answer is underlined */
+  const line=e=>{const p=e.split(' = ');return p.length===2?'<b class="l">'+html(p[0])+'</b><b class="e">=</b><b class="r">'+html(p[1])+'</b>':'<b class="w">'+html(e)+'</b>'};
+  $('work').innerHTML=hid?'':F.slice(0,at+1).map((q,k)=>{const prev=k?F[k-1]:{},nx=k<at&&F[k+1];
+    if(nx&&nx.ans&&nx.ans===q.eq&&!q.mid)return'';
+    let h=q.op?'<span class="o">'+html(q.op)+'</span><span class="o r">'+html(q.op)+'</span>':'';
+    if(q.eq&&!q.mid&&q.eq!==q.ans&&!(q.ans&&q.eq===prev.eq))h+=line(q.eq);
+    if(q.ans)h+=line(q.ans).replace(/class="/g,'class="a ')+'<u></u>'+(q.sub?'<small>'+html(q.sub)+'</small>':'');
+    else if(k&&!q.op&&!prev.mid)h+='<small>'+html(q.title)+'</small>';
+    return'<li class="'+(k===at?'on ':'')+(q.ans?'ans':'')+'"><button data-k="'+k+'" title="'+esc(q.title)+'">'+h+'</button></li>'}).join('');
+  fit();
   $('work').lastElementChild?.scrollIntoView({block:'nearest'});
   $('svg').setAttribute('aria-label',hid?'Algebra tiles':'Algebra tiles showing '+(f.eq||f.ans));
   $('eq').value=hid?'':cur;$('eq').placeholder=hid?'Equation hidden':'Type an equation, e.g. x + 5 = 10';
@@ -578,7 +598,7 @@ document.addEventListener('keydown',e=>{if($('dlg').open||/INPUT|TEXTAREA|SELECT
 if(!document.fullscreenEnabled)$('full').hidden=true;
 $('full').onclick=()=>{const q=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();q.catch(()=>{$('full').hidden=true})};
 document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'Leave full screen':'Full screen');
-const ro=new ResizeObserver(()=>P.length&&view());ro.observe($('stage'));
+const ro=new ResizeObserver(()=>{if(P.length){view();fit()}});ro.observe($('stage'));
 
 /* PDF panel: in Claude it saves through the viewer, anywhere else it is an ordinary download */
 let dl;const inClaude=!!window.claude?.use;if(inClaude)dl=window.claude.use('downloads').catch(()=>null);
