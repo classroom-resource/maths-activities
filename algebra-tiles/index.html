@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>Algebra tiles</title>
+<meta name="claude:search" content="Interactive algebra tiles for a classroom whiteboard. Type an equation such as x + 5 = 10 and the page draws it as coloured tiles, then reveals the steps to solve it one at a time, by zero pairs or by taking away. Teachers can type their own next step. Makes PDF worksheets and worked solutions. White board with green controls; a maths manipulative and equation solver.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f3f3f3;--board:#fff;--ink:#212121;--soft:#555;--green:#00642d;--pale:#d9f3d0;--line:#c9cfc9;--bad:#a3122d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Jost,"Century Gothic",Arial,sans-serif;display:flex;flex-direction:column}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 16px;border:2px solid var(--green);border-radius:8px;background:#fff;color:var(--green);cursor:pointer}
+button:hover{background:var(--pale)}button:disabled{opacity:.4;cursor:default;background:#fff}
+button.go{background:var(--green);color:#fff}button.go:hover{background:#00803a}button.go:disabled{background:var(--green)}
+:focus-visible{outline:3px solid #1d63d1;outline-offset:2px}
+i{font-family:Cambria,Georgia,"Times New Roman",serif;font-style:italic;font-size:1.06em}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--pale);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:22px;font-weight:600;line-height:1.1;margin:0 8px 0 0;color:var(--green)}
+#form{display:flex;gap:8px;flex:1 1 380px;max-width:640px}
+#eq{flex:1;min-height:48px;padding:4px 14px;font-size:26px;border:2px solid var(--green);border-radius:8px;background:#fff}
+#form button{flex:none}
+#examples{min-height:44px;font:inherit;border:2px solid var(--green);border-radius:8px;background:#fff;color:var(--green);padding:6px 8px;max-width:190px}
+#err{flex-basis:100%;margin:0;color:var(--bad);font-size:18px}
+</style>
+<header>
+ <h1>Algebra tiles</h1>
+ <form id="form" autocomplete="off">
+  <input id="eq" aria-label="Type an equation" placeholder="Type an equation, e.g. x + 5 = 10" spellcheck="false" autocapitalize="off">
+  <button type="button" id="sq" aria-label="Insert x squared">x²</button>
+  <button class="go">Show tiles</button>
+ </form>
+ <select id="examples" aria-label="Examples"><option value="">Examples</option></select>
+ <button type="button" id="openpdf">Make a PDF</button>
+ <p id="err" role="alert" hidden></p>
+</header>
+
+<style>
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,24vw);min-height:0}
+#board{background:var(--board);display:flex;flex-direction:column;min-height:0}
+#cap{padding:14px 20px 0;min-height:92px}
+#cap h2{margin:0;font-size:clamp(22px,2.4vw,36px);line-height:1.15;font-weight:600}
+#own{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0;padding:10px 20px 14px;border-top:2px solid var(--line)}
+#own label{font-size:18px}#step{flex:0 1 300px;min-height:48px;font-size:22px;padding:4px 12px;border:2px solid var(--green);border-radius:8px;background:#fff}
+#smsg{flex:1 1 260px;margin:0;font-size:clamp(16px,1.4vw,21px);line-height:1.25;color:var(--bad)}
+#cap p{margin:4px 0 0;font-size:clamp(16px,1.4vw,21px);color:var(--soft)}
+#stage{flex:1;min-height:230px;position:relative;margin:8px 16px}
+#svg{position:absolute;inset:0;width:100%;height:100%}
+#svg .t{transition:transform .7s cubic-bezier(.3,.7,.3,1),opacity .5s}
+#svg .t rect{transition:width .7s,height .7s,fill .35s .15s}
+#svg .in{animation:drop .6s both}#svg .flip{animation:flip .7s;transform-box:fill-box;transform-origin:center}
+#svg .d{animation:fade .6s .25s both}
+@keyframes drop{from{opacity:0;transform:translateY(1.5px)}}@keyframes flip{50%{transform:scaleY(0)}}@keyframes fade{from{opacity:0}}
+aside{border-left:2px solid var(--line);overflow:auto;padding:14px 16px;background:var(--bg)}
+aside h2{font-size:18px;margin:0 0 6px;font-weight:600;color:var(--green)}
+#work{list-style:none;margin:0;padding:0}
+#work button{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:none;color:var(--ink);padding:7px 10px}
+#work button:hover{background:#e6eae6}#work .on button{background:var(--pale)}
+#work b{display:block;font-weight:500;font-size:clamp(20px,1.75vw,30px);line-height:1.25}
+#work span{font-size:15px;color:var(--soft)}
+#work .ans b{font-weight:600;font-size:clamp(26px,2.3vw,38px);color:var(--green)}
+footer{background:var(--pale);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+footer .go{font-size:20px;padding-inline:28px;min-height:50px}
+fieldset{display:flex;align-items:center;border:0;margin:0;padding:0}legend{float:left;padding:0 8px 0 0}
+fieldset label span{display:flex;align-items:center;min-height:44px;padding:4px 12px;border:2px solid var(--green);background:#fff;color:var(--green)}
+fieldset input{position:absolute;opacity:0}fieldset label:first-of-type span{border-radius:8px 0 0 8px;border-right:0}fieldset label:last-of-type span{border-radius:0 8px 8px 0}
+fieldset input:checked+span{background:var(--green);color:#fff}fieldset input:focus-visible+span{outline:3px solid #1d63d1;outline-offset:2px}
+footer label{display:inline-flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--green);flex:none}
+#count{color:var(--soft);margin-right:auto}
+@media(max-width:640px){html,body{height:auto}main{display:block}aside{border-left:0;border-top:2px solid var(--line)}#stage{height:46vh}#form{flex-wrap:wrap;flex-basis:100%}#eq{flex-basis:100%}}
+</style>
+<main>
+ <section id="board"><div id="cap" aria-live="polite"><h2></h2><p></p></div>
+  <div id="stage"><svg id="svg" role="img" aria-label="Algebra tiles"><g id="deco"></g><g id="tiles"></g><g id="over"></g></svg></div>
+  <form id="own" autocomplete="off"><label for="step">Your next step</label><input id="step" placeholder="− 5,  ÷ 2  or  x = 5" spellcheck="false" autocapitalize="off"><button id="try">Try it</button><p id="smsg" role="alert"></p></form></section>
+ <aside><h2>Working</h2><ol id="work"></ol></aside>
+</main>
+<footer>
+ <button id="back">Back</button><button id="next" class="go">Next step</button>
+ <button id="all">Show all</button><button id="again">Start again</button><span id="count"></span>
+ <fieldset><legend>Method</legend><label><input type="radio" name="m" id="mpairs" value="pairs" checked><span>Zero pairs</span></label><label><input type="radio" name="m" id="mtake" value="take"><span>Take away</span></label></fieldset>
+ <label><input type="checkbox" id="hide">Hide equation first</label>
+ <label><input type="checkbox" id="lab" checked>Labels on tiles</label>
+ <button id="full">Full screen</button>
+</footer>
+
+<style>
+dialog{border:0;border-radius:12px;padding:22px;width:min(560px,94vw);max-height:94vh;overflow:auto;color:var(--ink);box-shadow:0 12px 50px #0005}
+dialog::backdrop{background:#0007}
+dialog h2{margin:0 0 12px;font-size:26px;font-weight:600;color:var(--green)}
+dialog label{display:block;margin-top:12px}dialog label.c{display:flex;gap:10px;align-items:center;margin-top:8px}
+dialog textarea,dialog input:not([type=checkbox]){width:100%;border:2px solid var(--green);border-radius:8px;padding:8px 12px;margin-top:4px;background:#fff}
+dialog textarea{font-size:20px;height:170px;resize:vertical}
+dialog .r{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+#pmsg{margin:12px 0 0;min-height:1.4em}#pmsg.bad{color:var(--bad)}
+</style>
+<dialog id="dlg" aria-labelledby="dh"><h2 id="dh">Make a PDF</h2>
+ <label>Title<input id="ptitle" value="Algebra tiles"></label>
+ <label>Equations, one on each line<textarea id="plist" spellcheck="false"></textarea></label>
+ <button type="button" id="padd" style="margin-top:8px">Add the equation on the board</button>
+ <label class="c"><input type="checkbox" id="pq" checked>Question sheet: tiles with space to write</label>
+ <label class="c"><input type="checkbox" id="pe">Print the equation beside each question</label>
+ <label class="c"><input type="checkbox" id="ps" checked>Worked solutions: every step drawn in tiles</label>
+ <p style="margin:4px 0 0 32px;font-size:15px;color:var(--soft)">These use the method chosen on the board, and any steps you typed for the equation showing there.</p>
+ <p id="pmsg" role="status"></p>
+ <div class="r"><button type="button" class="go" id="psave">Save PDF</button><button type="button" id="pclose">Close</button></div>
+</dialog>
+
+<script>
+/* ---------- Engine: text -> tiles -> steps ----------
+   A tile is {id, d, s}: d = 0 (unit), 1 (bar), 2 (square); s = +1 or -1.
+   To add a second variable later, give tiles a variable name and add its colours to COL. */
+const COL={2:{1:'#1d3f86','-1':'#c9203e'},1:{1:'#1f8a45','-1':'#c9203e'},0:{1:'#f9d71c','-1':'#c9203e'}};
+const NAME={2:['blue square','red square'],1:['green bar','red bar'],0:['yellow tile','red tile']};
+const X=5.3;                       // bar length in units: deliberately not a whole number
+const MAX={0:60,1:12,2:6};
+let V='x',uid=0;
+const bad=m=>{throw Object.assign(new Error(m),{friendly:true})};
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+
+function parse(src){
+  let s=src.toLowerCase().replace(/[−–—]/g,'-').replace(/[×·]/g,'*').replace(/²/g,'^2').replace(/\s+/g,'');
+  if(!s)bad('Type an equation first, for example x + 5 = 10.');
+  if(/\d\.\d|\.\d/.test(s))bad('Tiles can only show whole numbers, so decimals will not work here.');
+  if(/[\/÷]/.test(s))bad('Tiles can only show whole numbers, so fractions and division will not work here.');
+  const odd=s.match(/[^a-z0-9+\-*^()=]/);if(odd)bad('I can’t read “'+odd[0]+'”. Use numbers, one letter, + − × ( ) ² and =.');
+  const L=[...new Set(s.match(/[a-z]/g)||[])];
+  if(L.length>1)bad('Use one letter only. This equation has '+L.join(' and ')+'.');
+  V=L[0]||'x';
+  s=s.replace(/([a-z])(\d)/g,(m,a,b)=>b==='2'?a+'^2':bad('Put the number before the letter, for example '+b+a+'.'));
+  const tk=s.match(/\d+|[a-z]|\^|[+\-*()=]/g);
+  if(tk.filter(t=>t==='=').length>1)bad('Use just one equals sign.');
+  let i=0;
+  const mul=(a,b)=>{const r=[0,0,0];a.forEach((m,j)=>b.forEach((n,k)=>{if(m*n){if(j+k>2)bad('Tiles can only go up to '+V+'².');r[j+k]+=m*n}}));return r};
+  function factor(){
+    let t=tk[i++],f;
+    if(t==='-'){const g=factor();return{p:g.p.map(v=>-v)}}
+    if(/^\d/.test(t))f={p:[+t,0,0]};
+    else if(/^[a-z]$/.test(t))f={p:[0,1,0]};
+    else if(t==='('){const e=expr();if(tk[i++]!==')')bad('A bracket has not been closed.');f={p:e.p,in:e.terms}}
+    else bad(t==='='||t===undefined?'Something is missing from that equation.':'Check the “'+t.replace('-','−')+'” sign: something is missing next to it.');
+    if(tk[i]==='^'){i++;if(tk[i++]!=='2')bad('Tiles can only show squared, not other powers.');f={p:mul(f.p,f.p)}}
+    return f}
+  function term(sg){
+    const fs=[factor()];
+    for(;;){if(tk[i]==='*'){i++;fs.push(factor())}else if(tk[i]&&/^[\da-z(]/.test(tk[i]))fs.push(factor());else break}
+    const p=fs.reduce((a,f)=>mul(a,f.p),[sg,0,0]),br=fs.filter(f=>f.in),o=fs.filter(f=>!f.in);
+    const simple=x=>[2,1,0].filter(d=>x[d]).map(d=>({d,c:x[d]}));
+    if(br.length===1&&o.every(f=>!f.p[1]&&!f.p[2])){
+      const n=o.reduce((a,f)=>a*f.p[0],sg),inn=br[0].in.flatMap(t=>t.flat);
+      return{p,br:1,n:Math.abs(n),one:inn.map(t=>({d:t.d,c:t.c*Math.sign(n)})).filter(t=>t.c),flat:inn.map(t=>({d:t.d,c:t.c*n})).filter(t=>t.c)}}
+    return{p,br:br.length>0,flat:simple(p)}}
+  function expr(){
+    const terms=[];let sg=1;
+    if(tk[i]==='-'||tk[i]==='+')sg=tk[i++]==='-'?-1:1;
+    for(;;){terms.push(term(sg));if(tk[i]==='+'||tk[i]==='-')sg=tk[i++]==='-'?-1:1;else break}
+    return{terms,p:terms.reduce((a,t)=>a.map((v,k)=>v+t.p[k]),[0,0,0])}}
+  const l=expr();let r=null;
+  if(tk[i]==='='){i++;r=expr()}
+  if(i<tk.length)bad('Check the brackets in that equation.');
+  let txt='';tk.forEach((t,j)=>{const pr=tk[j-1],un=!pr||/[=(*+\-]/.test(pr);
+    txt+=t==='='?' = ':t==='+'?(un?'':' + '):t==='-'?(un?'−':' − '):t==='*'?' × ':t==='^'?'':pr==='^'?'²':t});
+  return{l,r,txt}}
+
+const term=(c,d,first)=>{const a=Math.abs(c);return(first?(c<0?'−':''):(c<0?' − ':' + '))+(d&&a===1?'':a)+(d?V:'')+(d===2?'²':'')};
+const str=ts=>ts.length?ts.map((t,k)=>term(t.c,t.d,!k)).join(''):'0';
+const mk=(d,c)=>{if(Math.abs(c)>MAX[d])bad('That needs '+Math.abs(c)+' '+NAME[d][c<0?1:0]+'s at once, which is too many to see. Try smaller numbers.');return Array.from({length:Math.abs(c)},()=>({id:++uid,d,s:c<0?-1:1}))};
+const tot=(ts,d)=>ts.reduce((a,t)=>a+(t.d===d?t.s:0),0);
+const asTerms=ts=>[...new Set(ts.map(t=>t.d))].map(d=>({d,c:tot(ts,d)}));
+const blocks=ts=>{const o=[];ts.forEach(t=>{const l=o[o.length-1];l&&l.ts[0].d===t.d&&l.ts[0].s===t.s?l.ts.push(t):o.push({k:'c',ts:[t]})});return o};
+/* split tiles into what is left and the zero pairs, keeping like tiles together */
+function cancel(ts){const left=[],pairs=[];
+  for(const d of new Set(ts.map(t=>t.d))){const p=ts.filter(t=>t.d===d&&t.s>0),n=ts.filter(t=>t.d===d&&t.s<0),k=Math.min(p.length,n.length);
+    if(k)pairs.push({k:'p',d,ps:p.slice(p.length-k).map((t,j)=>[t,n[j]])});left.push(...p.slice(0,p.length-k),...n.slice(k))}
+  return{left,pairs}}
+const frs=(p,q)=>{const g=gcd(p,q)||1;p/=g;q/=g;if(q<0){p=-p;q=-q}return(p<0?'−':'')+Math.abs(p)+(q>1?'/'+q:'')};
+const dec=v=>{const r=Math.round(v*1000)/1000;return(Math.abs(r-v)<1e-9?'':'about ')+String(Math.abs(r-v)<1e-9?r:v.toFixed(2)).replace('-','−')};
+
+/* METHOD: 'pairs' = always add the opposite tiles and make zero pairs.
+           'take'  = take tiles away from both sides when both sides have them, zero pairs when they don't. */
+let METHOD='pairs';
+const gaps=s=>s.replace(/\s/g,'');
+const polyOf=ts=>[0,1,2].map(d=>tot(ts,d));
+const pstr=p=>str([2,1,0].filter(d=>p[d]).map(d=>({d,c:p[d]})));
+const value=(p,x)=>p[0]+p[1]*x+p[2]*x*x;
+const net=P=>P.l.p.map((v,k)=>v-P.r.p[k]);
+function roots([c,b,a]){if(a){const D=b*b-4*a*c;return D<0?[]:D===0?[-b/(2*a)]:[(-b+Math.sqrt(D))/(2*a),(-b-Math.sqrt(D))/(2*a)]}return b?[-c/b]:null}
+/* constant on a side as [top, bottom], allowing for a cut tile */
+const konst=ts=>{const u=ts.filter(t=>t.d===0),f=u.find(t=>t.f);return f?[f.s*((u.length-1)*f.n+f.m),f.n]:[tot(ts,0),1]};
+const S=ts=>ts.some(t=>t.f)?frs(...konst(ts)):str(asTerms(ts));
+
+/* Turn parsed terms into tiles; brackets with a number in front become rows */
+function first(side){const bl=[],flat=[];side.terms.forEach(t=>{
+    if(t.br&&t.n>1){t.flat.forEach(u=>{if(Math.abs(u.c)>MAX[u.d])mk(u.d,u.c)});
+      const per=t.one.map(()=>[]),rows=Array.from({length:t.n},()=>t.one.flatMap((u,k)=>{const q=mk(u.d,u.c);per[k].push(...q);return q}));
+      if(t.one.length)bl.push({k:'g',rows:rows.map(blocks)});t.one.forEach((u,k)=>flat.push({d:u.d,c:u.c*t.n,ts:per[k]}))}
+    else t.flat.forEach(u=>{const q=mk(u.d,u.c);bl.push({k:'c',ts:q});flat.push({...u,ts:q})})});
+  [0,1,2].forEach(d=>{const n=flat.reduce((a,u)=>a+(u.d===d?Math.abs(u.c):0),0);if(n>MAX[d])mk(d,n)});
+  return{bl,flat}}
+function opening(P,title,note,eq){const l=first(P.l),r=P.r?first(P.r):{bl:[],flat:[]},all=[...P.l.terms,...(P.r?P.r.terms:[])];
+  const rep=f=>new Set(f.flat.map(u=>u.d)).size<f.flat.length;
+  return{title,note,eq,L:{top:l.bl,below:[]},R:P.r?{top:r.bl,below:[]}:null,
+    st:{L:l.flat.flatMap(u=>u.ts),R:r.flat.flatMap(u=>u.ts),br:all.some(t=>t.br)&&[l.flat,r.flat],dup:rep(l)||rep(r)}}}
+
+/* A builder carries on from the last frame in F. Every frame keeps st, the tiles in play after it. */
+function builder(F,P){
+  const E=!!P.r;let{L,R,br,dup}=F[F.length-1].st;
+  const eq=(a,b)=>E?a+' = '+b:a,top=ts=>({top:blocks(ts),below:[]});
+  const add=(title,note,e,l,r,x)=>F.push({title,note,eq:e,L:l,R:E?r:null,st:{L,R,br,dup},...x});
+  const ids=m=>[...m].map(([d])=>'One '+NAME[d][0]+' and one '+NAME[d][1]+' make zero.').join(' ');
+  const b={F};
+  b.prep=()=>{
+    if(br){const[l,r]=br,f=q=>({top:q.map(u=>({k:'c',ts:u.ts})),below:[]});br=false;
+      add('Multiply out the brackets','The tiles have not changed. We are only moving them.',eq(str(l),str(r)),f(l),f(r))}
+    if(dup){const a=cancel(L),z=cancel(R),pr=[...a.pairs,...z.pairs];L=a.left;R=z.left;dup=false;
+      add('Collect like terms',pr.length?ids(new Map(pr.map(p=>[p.d,1]))):'Put tiles of the same shape together.',eq(S(L),S(R)),{top:blocks(L),below:a.pairs},{top:blocks(R),below:z.pairs})}};
+  /* do the same thing to both sides */
+  b.both=dl=>{
+    const neg=dl.every(t=>t.c<0),pos=dl.every(t=>t.c>0),inv=str(dl.map(t=>({d:t.d,c:-t.c})));
+    const title=pos?'Add '+str(dl)+' to both sides':'Subtract '+(neg?inv:'('+inv+')')+' from both sides';
+    const e=S(L)+dl.map(t=>term(t.c,t.d)).join('')+' = '+S(R)+dl.map(t=>term(t.c,t.d)).join('');
+    const has=(ts,t)=>ts.filter(u=>u.d===t.d&&u.s===-Math.sign(t.c)).length>=Math.abs(t.c);
+    const say=q=>q.map(t=>pl(Math.abs(t.c),NAME[t.d][t.c<0?1:0])).join(' and '),opp=dl.map(t=>({d:t.d,c:-t.c}));
+    if(METHOD==='take'&&dl.every(t=>has(L,t)&&has(R,t))){
+      const cut=ts=>{const rest=[],bl=[];for(const d of new Set(ts.map(t=>t.d))){const g=ts.filter(t=>t.d===d),m=dl.find(t=>t.d===d),n=g.length-(m?Math.abs(m.c):0);
+          rest.push(...g.slice(0,n));bl.push(...(m?[{k:'t',ts:g,n}]:blocks(g)))}return[rest,{top:bl,below:[]}]};
+      const[l,lp]=cut(L),[r,rp]=cut(R);L=l;R=r;
+      add(title,'Take '+say(opp)+' away from each side.'+(pos?' Taking away a negative is the same as adding.':''),e,lp,rp,{mid:1});
+      add('See what is left','',S(L)+' = '+S(R),top(L),top(R),{skip:1});return}
+    const nl=dl.flatMap(t=>mk(t.d,t.c)),nr=dl.flatMap(t=>mk(t.d,t.c)),lp={top:blocks(L),below:blocks(nl)},rp={top:blocks(R),below:blocks(nr)};
+    const a=cancel([...L,...nl]),z=cancel([...R,...nr]),pr=[...a.pairs,...z.pairs];L=a.left;R=z.left;
+    add(title,(METHOD==='take'?'Both sides do not have '+say(opp)+' to take away. Put '+say(dl)+' on each side instead.':'Put '+say(dl)+' on each side, so the two sides still match.'),e,lp,rp,{mid:1});
+    add(pr.length?'Take out the zero pairs':'Put like tiles together',ids(new Map(pr.map(p=>[p.d,1]))),S(L)+' = '+S(R),{top:blocks(L),below:a.pairs},{top:blocks(R),below:z.pairs})};
+  b.flip=()=>{L=L.map(t=>({...t,s:-t.s}));R=R.map(t=>({...t,s:-t.s}));br=false;
+    add('Flip every tile on both sides','Flipping a tile changes its sign. This multiplies both sides by −1.',S(L)+' = '+S(R),top(L),top(R),{flip:1})};
+  const wr=(s,o,n)=>s==='0'?'0':/ [+−] /.test(s)?'('+s+')'+o+n:s+o+n;
+  b.share=n=>{const b4=[S(L),S(R)];br=false;
+    const cut=ts=>{const rows=Array.from({length:n},()=>[]);
+      for(const d of new Set(ts.map(t=>t.d))){const g=ts.filter(t=>t.d===d),w=Math.floor(g.length/n),m=g.length%n;
+        rows.forEach((row,k)=>{row.push(...g.slice(k*w,k*w+w));if(m)row.push({id:++uid,d,s:g[0].s,f:m/n,m,n})})}
+      return rows};
+    const a=cut(L),z=cut(R),part=[...a[0],...z[0]].some(t=>t.f);L=a[0];R=z[0];
+    add('Share into '+n+' equal groups',(part?'The tiles do not share equally, so some have to be cut up. ':'')+'This divides both sides by '+n+'.',wr(b4[0],' ÷ ',n)+' = '+wr(b4[1],' ÷ ',n),{top:[{k:'g',rows:a.map(blocks)}],below:[]},{top:[{k:'g',rows:z.map(blocks)}],below:[]},{share:1,mid:1});
+    add('Keep one of the groups','Every group is the same, so we only need one.',S(L)+' = '+S(R),top(L),top(R),{skip:1})};
+  b.copy=n=>{const b4=[S(L),S(R)],dupe=ts=>Array.from({length:n},(_,k)=>k?ts.map(t=>({...t,id:++uid})):ts);br=false;
+    const a=dupe(L),z=dupe(R),join=rs=>[...new Set(rs[0].map(t=>t.d))].flatMap(d=>rs.flat().filter(t=>t.d===d));L=join(a);R=join(z);
+    add('Make '+n+' copies of each side','This multiplies both sides by '+n+'.',wr(b4[0],' × ',n)+' = '+wr(b4[1],' × ',n),{top:[{k:'g',rows:a.map(blocks)}],below:[]},{top:[{k:'g',rows:z.map(blocks)}],below:[]},{share:1,mid:1});
+    add('Put the groups together','',S(L)+' = '+S(R),top(L),top(R))};
+  b.swap=()=>{[L,R]=[R,L];add('Swap the two sides','The sides are equal, so they can be written either way round.',S(L)+' = '+S(R),top(L),top(R))};
+
+  const val=(side,p,q)=>frs(side.p[0]*q*q+side.p[1]*p*q+side.p[2]*p*p,q*q);
+  const c=d=>[tot(L,d),tot(R,d)];
+  /* finish the solution from here; frames up to and including keep are never removed */
+  b.auto=(keep=0)=>{run();for(let k=F.length-2;k>keep;k--)if(F[k].skip&&F[k+1].fin)F.splice(k,1);return F};
+  function run(){
+    b.prep();
+    if(!E){add('Simplified','',S(L),top(L),null,{ans:S(L),fin:1});return}
+    let sq=c(2),x1=c(1);
+    if(sq[0]!==sq[1]&&x1[0]!==x1[1]){                     /* quadratic with an x term: make one side zero */
+      const left=sq[0]>sq[1],mv=asTerms(left?R:L);
+      if(mv.length)b.both(mv.map(t=>({d:t.d,c:-t.c})));
+      const M=()=>left?L:R,put=(a,z)=>left?a+' = '+z:z+' = '+a;
+      let a=polyOf(M()),g=gcd(gcd(a[0],a[1]),a[2]);
+      if(g>1){b.share(g);a=a.map(v=>v/g)}
+      const [c0,c1,c2]=a;let best=null;
+      for(let p=c2;p>=1;p--)if(c2%p===0){const r=c2/p;for(let q=-60;q<=60;q++)if((c1-r*q)%p===0){const s=(c1-r*q)/p;if(q*s===c0){const cost=Math.abs(r*q)+Math.abs(p*s);if(!best||cost<best.cost)best={p,q,r,s,cost}}}}
+      if(best){const{p,q,r,s}=best;
+        const pool=[...M()],get=(d,sg)=>{const k=pool.findIndex(t=>t.d===d&&t.s===sg);return k<0?{id:++uid,d,s:sg}:pool.splice(k,1)[0]};
+        const A=str([{d:1,c:p},...(q?[{d:0,c:q}]:[])]),B=str([{d:1,c:r},...(s?[{d:0,c:s}]:[])]);
+        const rc={k:'r',A,B,p,q,r,s,t:{}};
+        for(let y=0;y<r+Math.abs(s);y++)for(let x=0;x<p+Math.abs(q);x++)rc.t[x+','+y]=get((x<p)+(y<r),(x<p?1:Math.sign(q))*(y<r?1:Math.sign(s)));
+        const ex=(Math.abs(r*q)+Math.abs(p*s)-Math.abs(c1))/2,w=u=>/ /.test(u)?'('+u+')':u;
+        const Z={top:[rc],below:[]},N=top([]),fac=s===0?w(B)+w(A):w(A)+w(B);
+        add('Arrange the tiles into a rectangle',(ex?'Add '+pl(ex,'zero pair')+' of bars to fill the gaps. ':'')+'The lengths of the sides are the factors.',put(fac,'0'),left?Z:N,left?N:Z,{rect:1});
+        const ro=[frs(-q,p),frs(-s,r)],u=[...new Set(ro)],fe=[...new Set([A,B])];
+        add('One of the factors must be zero','Two numbers only multiply to make 0 if one of them is 0.',fe.map(f=>f+' = 0').join('  or  '),left?Z:N,left?N:Z,{facs:1});
+        add('Solved','Put '+(u.length>1?'each answer':'the answer')+' back into the equation to check.','',left?Z:N,left?N:Z,{ans:u.map(v=>V+' = '+v).join('  or  '),fin:1});
+      }else{const D=c1*c1-4*c2*c0,T=top(M()),N=top([]);
+        const note=D<0?'They will not make a rectangle, because no ordinary number solves this equation.':'It does not factorise with whole numbers, so use the quadratic formula.';
+        const rt=k=>dec((-c1+k*Math.sqrt(D))/(2*c2));
+        add('These tiles will not make a rectangle',note,'',left?T:N,left?N:T,{fin:1,ans:D<0?'No real solutions':V+' = ('+frs(-c1,1)+' ± √'+D+') ÷ '+2*c2,sub:D<0?'':(V+' is '+rt(1)+' or '+rt(-1)).replace(/or about/,'or')})}
+      return}
+
+    /* linear, or squares with no x term left */
+    for(const d of[2,1]){const[a,z]=c(d);if(a&&z)b.both([{d,c:-(METHOD==='take'&&a<0&&z<0?Math.max(a,z):Math.min(a,z))}])}
+    const dg=c(2).some(v=>v)?2:1,k=c(dg);
+    if(!k[0]&&!k[1]){const same=tot(L,0)===tot(R,0);
+      add(same?'Both sides are always equal':'The two sides can never be equal',same?'Any value of '+V+' works.':'No value of '+V+' works.','',top(L),top(R),{fin:1,ans:same?'True for every '+V:'No solution'});return}
+    const left=!!k[0],M=()=>left?L:R,O=()=>left?R:L;
+    if(tot(M(),0))b.both([{d:0,c:-tot(M(),0)}]);
+    if(tot(M(),dg)<0)b.flip();
+    const co=tot(M(),dg),[o,od]=konst(O()),n=co*od;
+    if(co>1)b.share(co);
+    if(dg===1){const g=gcd(o,n)||1,q=n/g,v=frs(o,n),lv=val(P.l,o/g,q),rv=val(P.r,o/g,q);
+      add('Now '+V+' is on its own','Check: when '+V+' = '+v+', the left side is '+lv+' and the right side is '+rv+'.',left?V+' = '+v:v+' = '+V,top(L),top(R),{fin:1,ans:V+' = '+v,sub:q>1?V+' is '+dec(o/n)+' as a decimal':''})}
+    else{const v=frs(o,n),rt=Math.sqrt(o/n),whole=Number.isInteger(rt),g=gcd(o,n)||1,A=Math.sqrt(o/g),B=Math.sqrt(n/g),exact=o>0&&Number.isInteger(A)&&Number.isInteger(B),w=exact?frs(A,B):'';
+      if(o<0)add('No real solutions','A number multiplied by itself is never negative.','',top(L),top(R),{fin:1,ans:'No real solutions'});
+      else if(!o)add('Solved','Only 0 × 0 makes 0.','',top(L),top(R),{fin:1,ans:V+' = 0'});
+      else{const Q=whole?{top:[{k:'c',ts:O(),per:rt}],below:[]}:top(O());
+        add('Take the square root of both sides',whole?'The yellow tiles make a '+rt+' by '+rt+' square. Remember the negative answer too.':exact?w+' × '+w+' = '+v+'. Remember the negative answer too.':'The tiles will not make a perfect square, so the answer is a surd.','',left?top(L):Q,left?Q:top(R),{root:1,ans:exact?V+' = '+w+'  or  '+V+' = −'+w:V+' = ±√'+(v.includes('/')?'('+v+')':v),sub:whole?'':V+' is '+dec(rt)+' or −'+dec(rt).replace('about ','')})}}
+  }
+  return b}
+
+function solve(src){const P=parse(src),E=!!P.r;
+  const F=[opening(P,E?'Here is the equation in tiles':'Here is the expression in tiles',E?'Both sides are worth the same amount.':'',P.txt)];
+  builder(F,P).auto();F.P=P;return F}
+
+/* ---------- The teacher's own next step ----------
+   Takes an action (- 5, ÷ 2, subtract 2x) or a whole equation (x = 5).
+   Returns {F, to, own}: the frames, the frame to show, and whether the route changed. Throws a friendly message if the step is wrong. */
+function ownStep(F,at,text){
+  const P=F.P,E=!!P.r,v=V;
+  const read=s=>{try{const p=parse(s),has=/[a-z]/i.test(s);if(has&&V!==v)bad('This equation uses the letter '+v+'.');return p}finally{V=v}};
+  let t=text.toLowerCase().trim().replace(/[−–—]/g,'-').replace(/[×·]/g,'*').replace(/÷/g,'/').replace(/²/g,'^2')
+    .replace(/\b(both|each) sides?\b/g,'').replace(/\b(from|to|on|by|into)\b/g,'').replace(/\bequal groups\b/,'')
+    .replace(/\b(subtract|minus|take away|take)\b/g,'-').replace(/\b(add|plus)\b/g,'+').replace(/\b(divide|share)\b/,'/').replace(/\b(multiply|times)\b(?! out)/,'*')
+    .replace(/\bhalve\b/,'/2').replace(/\bdouble\b/,'*2').replace(/^flip.*/,'*-1').trim();
+  if(!t)bad('Type a step first, for example − 5 or ÷ 2.');
+  const later=f=>{for(let k=at+1;k<F.length;k++)if(f(F[k],k))return k;return 0},go=k=>({F,to:k});
+  const q=gaps(t).replace(/([+\-])$/,'$1');let k;
+  if(/^(expand|multiplyout)/.test(q))return(k=later(f=>/brackets/.test(f.title)))?go(k):bad('There are no brackets to multiply out here.');
+  if(/^(collect|simplify)/.test(q))return(k=later(f=>/^(Collect|Simplified|Take out|See what)/.test(f.title)))&&(k===at+1)?go(k):bad('There are no like terms to collect here.');
+  if(/^factor/.test(q))return(k=later(f=>f.rect))?go(k):bad('There is nothing to factorise at this point.');
+  if(/^(√|squareroot|sqrt)/.test(q))return(k=later(f=>f.root))===at+1&&k?go(k):bad('Get '+v+'² on its own before taking the square root.');
+  const same=(a,b)=>a.every((x,i)=>x===b[i]),cut=F.slice();
+  const base=F[at].mid?at+1:at,st=F[base].st,frac=[...st.L,...st.R].some(u=>u.f);
+  if(!E){if(q.includes('='))bad('This is an expression, so there is no equals sign.');
+    const p=read(q);if(!same(p.l.p,P.l.p))bad('That is not equal to '+P.txt+'.');
+    k=later(f=>f.eq&&gaps(f.eq)===gaps(p.txt));if(k)return go(k);bad(gaps(p.txt)===gaps(F[at].eq)?'That is the expression you already have.':'That is equal, but it can be written more simply.')}
+
+  const start=()=>{const G=F.slice(0,base+1);G.P=P;return builder(G,P)};
+  const roomy=(ts,f)=>[0,1,2].forEach(d=>{const n=f(ts.filter(u=>u.d===d).length,d);if(n>MAX[d])bad('That would need '+n+' '+NAME[d][0].split(' ')[1]+'s on one side, which is too many to see.')});
+  const finish=(b,to)=>{const G=b.auto(to);G.P=P;return{F:G,to,own:true}};
+  const whole=()=>{if(frac)bad('The tiles are already cut up. Go back a step to try something different.')};
+  const doAdd=(dl,settle)=>{whole();const b=start();b.prep();const s=b.F[b.F.length-1].st;
+    [s.L,s.R].forEach(ts=>roomy(ts,(n,d)=>{const m=dl.find(u=>u.d===d);return m?Math.max(n,n+(METHOD==='take'?0:Math.abs(m.c))):n}));
+    const to=b.F.length;b.both(dl);return finish(b,to+(settle?1:0))};
+  const doShare=(n,settle)=>{whole();
+    if(!n)bad('You can’t divide by zero.');const a=Math.abs(n);
+    const b=start();if(st.dup)b.prep();const s=b.F[b.F.length-1].st,p=[polyOf(s.L),polyOf(s.R)];
+    if(a>1){const only=(x,y)=>x[0]===0&&!!x[1]!==!!x[2]&&Math.abs(x[1]+x[2])===a&&!y[1]&&!y[2];
+      if(!only(p[0],p[1])&&!only(p[1],p[0]))for(const x of p)for(const d of[2,1,0])if(x[d]%a)bad(str([{d,c:x[d]}])+' does not share into '+a+' equal groups. Try a different step first.')}
+    let to=b.F.length;if(n<0){b.flip();if(a>1)to++}if(a>1){b.share(a);if(settle)to++}
+    if(n===1)bad('Dividing by 1 changes nothing.');return finish(b,to)};
+  const doTimes=(n,settle)=>{whole();if(!n)bad('Multiplying by zero would lose the equation.');if(n===1)bad('Multiplying by 1 changes nothing.');
+    const a=Math.abs(n),b=start();if(st.dup)b.prep();[st.L,st.R].forEach(ts=>roomy(ts,m=>m*a));
+    let to=b.F.length;if(n<0){b.flip();if(a>1)to++}if(a>1){b.copy(a);if(settle)to++}return finish(b,to)};
+
+  /* an action */
+  if(!/=/.test(q)){
+    const m=q.match(/^([*\/])\(?(.*?)\)?$/);
+    if(m){if(/[a-z]/.test(m[2]))bad('Use a number here, not a letter.');if(!/^-?\d+$/.test(m[2]))bad('Use a whole number here, for example ÷ 2.');return m[1]==='/'?doShare(+m[2]):doTimes(+m[2])}
+    if(!/^[+\-]/.test(q))bad('Start with +, −, × or ÷, or type a whole equation.');
+    const p=read(q).l.p,dl=[2,1,0].filter(d=>p[d]).map(d=>({d,c:p[d]}));
+    if(!dl.length)bad('That changes nothing.');return doAdd(dl)}
+
+  /* a whole equation, or the answers */
+  k=later(f=>f.eq&&gaps(f.eq)===gaps(t.replace(/\*/g,'×').replace(/\//g,'÷').replace(/-/g,'−').replace(/\^2/g,'²')));if(k)return go(k);
+  const both=q.match(/^\(?(.+?)\)?\/(\d+)=\(?(.+?)\)?\/(\d+)$/);
+  if(both&&both[2]===both[4]&&!(new RegExp('^'+v+'$').test(both[1])&&0)){const a=read(both[1]),z=read(both[3]);
+    if(!same(a.l.p,polyOf(st.L))||!same(z.l.p,polyOf(st.R)))bad('That does not match the equation on the board, '+F[base].eq+'.');return doShare(+both[2])}
+  const num=s=>{const m=s.replace(/^\((.*)\)$/,'$1').match(/^(-?)(√?)(\d+(?:\.\d+)?)(?:\/(\d+))?$/);return m?(m[1]?-1:1)*(m[2]?Math.sqrt(+m[3]):+m[3])/(+m[4]||1):null};
+  const alone=s=>{const[a,z]=s.split('=');return a===v?num(z):z===v?num(a):null};
+  const parts=t.split(/\bor\b|,/).map(gaps).filter(Boolean).flatMap(s=>/±|\+-/.test(s)?[s.replace(/±|\+-/,''),s.replace(/±|\+-/,'-')]:[s]);
+  const answers=()=>{const want=roots(net(P)),got=parts.map(s=>{let r=alone(s);if(r===null){const p=read(s);r=p.r&&roots(net(p))?.length===1?roots(net(p))[0]:null}if(r===null)bad('I can’t read “'+s+'”.');return r});
+    if(!want||!want.length)bad('This equation does not have an answer like that.');
+    const hit=(g,w)=>Math.abs(g-w)<(/\./.test(q)?.006:1e-9);
+    const wrong=got.find(g=>!want.some(w=>hit(g,w)));
+    if(wrong!==undefined){const n=x=>dec(x);bad('Not quite. When '+v+' = '+n(wrong)+', the left side is '+n(value(P.l.p,wrong))+' and the right side is '+n(value(P.r.p,wrong))+'.')}
+    if(!want.every(w=>got.some(g=>hit(g,w))))bad('That is one answer, but there is another one.');
+    return go(parts.every(s=>alone(s)!==null)?F.length-1:later(f=>f.facs)||F.length-1)};
+  if(parts.length>1||/[\/.√]/.test(q)){if(parts.length===1&&alone(parts[0])===null)bad('Tiles can only show whole numbers here. Type the result of the division instead, or an action such as ÷ 2.');return answers()}
+
+  const p=read(q),a=p.l.p,z=p.r.p,x=polyOf(st.L),y=polyOf(st.R),settled=f=>!f.mid&&!f.ans&&!f.facs;
+  if(!frac){
+    const br=/\(/.test(q)&&!/\(/.test(F[at].eq);
+    if(br&&(k=later(f=>f.rect))&&same(a,polyOf(F[k].st.L))&&same(z,polyOf(F[k].st.R)))return go(k);
+    k=later(f=>settled(f)&&!f.rect&&same(a,polyOf(f.st.L))&&same(z,polyOf(f.st.R)));
+    if(k)return go(k);
+    if(same(a,x)&&same(z,y)&&base===at&&alone(q)===null)bad('That is the equation you already have.')}
+  if(alone(q)!==null&&roots(net(P))?.length===1&&Math.abs(alone(q)-roots(net(P))[0])<1e-9){
+    if(at===F.length-1&&!(same(a,y)&&same(z,x)))bad('That is the answer you already have.');
+    if(at<F.length-1)return go(F.length-1)}
+  const N=x.map((u,i)=>u-y[i]),Q=a.map((u,i)=>u-z[i]),zero=u=>u.every(w=>!w);
+  const prop=!frac&&zero(N)===zero(Q)&&N.every((u,i)=>N.every((_,j)=>u*Q[j]===N[j]*Q[i]));
+  const dL=a.map((u,i)=>u-x[i]),dR=z.map((u,i)=>u-y[i]);
+  if(!prop){if(frac||alone(q)!==null&&!(dL.slice(1).every(u=>!u)&&dR.slice(1).every(u=>!u)))return answers();
+    const ch=d=>zero(d)?'has not changed':'has changed by '+(pstr(d)[0]==='−'?'':'+')+pstr(d);
+    bad('Not balanced. The left side '+ch(dL)+', but the right side '+ch(dR)+'.')}
+  if(same(a,y)&&same(z,x)){const b=start();b.prep();const to=b.F.length;b.swap();return finish(b,to)}
+  if(same(dL,dR)&&!zero(dL))return doAdd([2,1,0].filter(d=>dL[d]).map(d=>({d,c:dL[d]})),1);
+  const pair=[...x,...y],pair2=[...a,...z],i=pair2.findIndex(u=>u),r=pair[i]/pair2[i];
+  if(pair.every((u,j)=>u===r*pair2[j])&&Number.isInteger(r)&&r!==1)return doShare(r,1);
+  const ri=pair2[i]/pair[i];if(pair2.every((u,j)=>u===ri*pair[j])&&Number.isInteger(ri)&&ri!==1)return doTimes(ri,1);
+  const G=F.slice(0,base+1);G.push(opening(p,'This equation has the same answer','It takes more than one move to get here, but it still balances.',p.txt));
+  return finish(builder(G,P),G.length-1)
+}
+
+/* ---------- Layout: shared by the board and the PDF ---------- */
+const G=.14,GB=.75;
+function grid(ts,per,w,h,byCol){const T=ts.map((t,k)=>{const a=k%per,b=Math.floor(k/per);return{t,x:(byCol?b:a)*(w+G),y:(byCol?a:b)*(h+G),w,h}});
+  return{w:Math.max(...T.map(o=>o.x+w)),h:Math.max(...T.map(o=>o.y+h)),T,D:[]}}
+function lay(b){
+  if(b.k==='c'){const d=b.ts[0].d,n=b.ts.length;return d===2?grid(b.ts,n>3?3:2,X,X):d===1?grid(b.ts,6,X,1,true):grid(b.ts,b.per||(n>25?10:5),1,1)}
+  if(b.k==='t'){const g=lay({k:'c',ts:b.ts});g.T.slice(b.n).forEach(o=>{o.out=1;g.D.push({k:'l',over:1,x1:o.x+.08,y1:o.y+o.h-.08,x2:o.x+o.w-.08,y2:o.y+.08})});return g}
+  if(b.k==='p'){const o={w:0,h:0,T:[],D:[]};
+    b.ps.forEach(([p,m],k)=>{let x,y,w,h,dx=0,dy=1.06;
+      if(b.d===0){x=k%5*1.25;y=Math.floor(k/5)*2.5;w=h=1}
+      else if(b.d===1){x=Math.floor(k/4)*(X+.4);y=k%4*2.5;w=X;h=1}
+      else{x=k*(X+1.6);y=0;w=h=X;dx=dy=1}
+      o.T.push({t:p,x,y,w,h,out:1},{t:m,x:x+dx,y:y+dy,w,h,out:1});
+      o.D.push({k:'l',over:1,x1:x-.15,y1:y+dy+h+.15,x2:x+dx+w+.15,y2:y-.15});
+      o.w=Math.max(o.w,x+dx+w);o.h=Math.max(o.h,y+dy+h)});return o}
+  if(b.k==='g'){const rs=b.rows.map(row),h=Math.max(b.rh||0,...rs.map(r=>r.h)),w=Math.max(...rs.map(r=>r.w)),o={w:w+.6,h:0,T:[],D:[]};
+    rs.forEach((r,k)=>{const y=k*(h+.9);shift(o,r,.3,y+.3+(h-r.h)/2);o.D.push({k:'b',x:0,y,w:w+.6,h:h+.6});o.h=y+h+.6});return o}
+  if(b.k==='r'){const lw=b.B.length*.47+.7,o={w:0,h:0,T:[],D:[]},px=k=>k<b.p?k*(X+G):b.p*(X+G)+(k-b.p)*(1+G),py=k=>k<b.r?k*(X+G):b.r*(X+G)+(k-b.r)*(1+G);
+    for(const key in b.t){const[x,y]=key.split(',').map(Number),w=x<b.p?X:1,h=y<b.r?X:1;o.T.push({t:b.t[key],x:lw+px(x),y:1.5+py(y),w,h});o.w=Math.max(o.w,lw+px(x)+w);o.h=Math.max(o.h,1.5+py(y)+h)}
+    o.D.push({k:'t',x:(lw+o.w)/2,y:.5,z:1,s:b.A},{k:'l',x1:lw,y1:1.2,x2:o.w,y2:1.2},{k:'t',x:(lw-.5)/2,y:(1.5+o.h)/2,z:1,s:b.B},{k:'l',x1:lw-.3,y1:1.5,x2:lw-.3,y2:o.h});return o}}
+function shift(o,r,x,y){r.T.forEach(t=>o.T.push({...t,x:t.x+x,y:t.y+y}));r.D.forEach(d=>o.D.push(d.k==='l'?{...d,x1:d.x1+x,x2:d.x2+x,y1:d.y1+y,y2:d.y2+y}:{...d,x:d.x+x,y:d.y+y}))}
+function row(bs,zero=true){if(!bs.length)return zero?{w:1.2,h:1,T:[],D:[{k:'t',x:.6,y:.5,z:1.5,s:'0'}]}:{w:0,h:0,T:[],D:[]};
+  const ls=bs.map(lay),h=Math.max(...ls.map(l=>l.h)),o={w:0,h,T:[],D:[]};
+  ls.forEach((l,k)=>{shift(o,l,o.w+(k?GB:0),(h-l.h)/2);o.w+=l.w+(k?GB:0)});return o}
+function place(f){const sides=[f.L,f.R].filter(Boolean);
+  if(f.share){const h=Math.max(...sides.flatMap(s=>s.top[0].rows.map(r=>row(r).h)));sides.forEach(s=>s.top[0].rh=h)}
+  const ro=sides.map(s=>[row(s.top),row(s.below,false)]),ht=Math.max(...ro.map(r=>r[0].h)),o={T:[],D:[]},g=1.5;
+  ro.forEach((r,k)=>r.forEach((q,j)=>{if(q.w)shift(o,q,f.R?(k?g:-g-q.w):-q.w/2,j?ht/2+1:-q.h/2)}));
+  if(f.R)o.D.push({k:'t',x:0,y:0,z:1.9,s:'='});
+  const w=ro.map(r=>Math.max(r[0].w,r[1].w)),hb=Math.max(...ro.map(r=>r[1].h));
+  o.x0=f.R?-g-w[0]:-w[0]/2;o.x1=f.R?g+w[1]:w[0]/2;o.y0=-ht/2;o.y1=ht/2+(hb?1+hb:0);
+  o.T.forEach(t=>{if(t.t.f){o.D.push({k:'b',x:t.x,y:t.y,w:t.w,h:t.h});if(t.w>1)t.w*=t.t.f;else t.w=t.t.f}});
+  return o}
+const span=ps=>({x0:Math.min(...ps.map(p=>p.x0)),x1:Math.max(...ps.map(p=>p.x1)),y0:Math.min(...ps.map(p=>p.y0)),y1:Math.max(...ps.map(p=>p.y1))});
+const label=t=>t.f?'':(t.s<0?'−':'')+(t.d===2?V+'²':t.d===1?V:'1');
+const ink=t=>t.d===0&&t.s>0?'#212121':'#ffffff';
+</script>
+
+<script>
+/* ---------- PDF writer: draws tiles as real vector shapes, no library needed ---------- */
+const PW=595.28,PH=841.89,PM=48;
+const cvs=document.createElement('canvas').getContext('2d');
+const FC={F1:'S Arial,Helvetica,sans-serif',F2:'bold S Arial,Helvetica,sans-serif',F3:'italic S "Times New Roman",Times,serif'};
+const tw=(s,f,z)=>{cvs.font=FC[f].replace('S','100px');return cvs.measureText(s).width*z/100};
+const bits=s=>s.split(new RegExp('(?<![a-z])('+V+')(?![a-z])')).map((t,k)=>[t,k%2]).filter(t=>t[0]);
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const html=s=>bits(s).map(([t,v])=>v?'<i>'+t+'</i>':esc(t)).join('');
+const mix=(h,a)=>'#'+[1,3,5].map(k=>Math.round(255-(255-parseInt(h.substr(k,2),16))*a).toString(16).padStart(2,'0')).join('');
+function Pdf(){
+  const pages=[];let o;const n=v=>(+v).toFixed(2),rgb=h=>[1,3,5].map(k=>(parseInt(h.substr(k,2),16)/255).toFixed(3)).join(' ');
+  const enc=s=>s.replace(/−|–/g,'\x96').replace(/’/g,'\x92').replace(/“/g,'\x93').replace(/”/g,'\x94').replace(/[^\x00-\xff]/g,'?').replace(/[\\()]/g,'\\$&');
+  const me={page(){o=[];pages.push(o)},
+    rect(x,y,w,h,fill,stroke,lw=1,dash){o.push('q',(dash?'['+dash+'] 0 d ':'')+n(lw)+' w '+(fill?rgb(fill)+' rg ':'')+(stroke?rgb(stroke)+' RG ':'')+[x,PH-y-h,w,h].map(n).join(' ')+' re '+(fill&&stroke?'B':fill?'f':'S'),'Q')},
+    line(p,c,lw=1){o.push('q '+n(lw)+' w '+rgb(c)+' RG '+p.map(([x,y],k)=>n(x)+' '+n(PH-y)+(k?' l':' m')).join(' ')+' S Q')},
+    run(s,x,y,f,z,c){s.split(/([√²])/).forEach(t=>{if(t==='²'){x=me.run('2',x+z*.04,y-z*.36,'F1',z*.62,c);return}if(t==='√'){me.line([[x+z*.05,y-z*.3],[x+z*.15,y-z*.36],[x+z*.28,y],[x+z*.5,y-z*.75]],c,z*.06);x+=z*.52}
+      else if(t){o.push('BT '+rgb(c)+' rg /'+f+' '+n(z)+' Tf '+n(x)+' '+n(PH-y)+' Td ('+enc(t)+') Tj ET');x+=tw(t,f,z)}});return x},
+    width(s,z,f='F1'){return bits(s).reduce((a,[t,v])=>a+t.split(/([√²])/).reduce((q,u)=>q+(u==='√'?z*.52:u==='²'?z*.04+tw('2','F1',z*.62):tw(u,v?'F3':f,v?z*1.08:z)),0),0)},
+    text(s,x,y,z,c='#212121',f='F1',al){if(al==='c')x-=me.width(s,z,f)/2;bits(s).forEach(([t,v])=>x=me.run(t,x,y,v?'F3':f,v?z*1.08:z,c));return x},
+    wrap(s,x,y,w,z,c,f){let l='';s.split(' ').forEach(q=>{if(l&&me.width(l+' '+q,z,f)>w){me.text(l,x,y,z,c,f);y+=z*1.28;l=q}else l=l?l+' '+q:q});if(l){me.text(l,x,y,z,c,f);y+=z*1.28}return y},
+    lines(s,w,z,f){let l='',k=s?1:0;s.split(' ').forEach(q=>{if(l&&me.width(l+' '+q,z,f)>w){k++;l=q}else l=l?l+' '+q:q});return k},
+    blob(){const ob=[],np=pages.length;
+      ob[1]='<</Type/Catalog/Pages 2 0 R>>';ob[2]='<</Type/Pages/Count '+np+'/Kids['+pages.map((_,k)=>(6+2*k)+' 0 R').join(' ')+']>>';
+      ['Helvetica','Helvetica-Bold','Times-Italic'].forEach((f,k)=>ob[3+k]='<</Type/Font/Subtype/Type1/BaseFont/'+f+'/Encoding/WinAnsiEncoding>>');
+      pages.forEach((p,k)=>{const s=p.join('\n');ob[6+2*k]='<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+PW+' '+PH+']/Resources<</Font<</F1 3 0 R/F2 4 0 R/F3 5 0 R>>>>/Contents '+(7+2*k)+' 0 R>>';ob[7+2*k]='<</Length '+s.length+'>>\nstream\n'+s+'\nendstream'});
+      let s='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const at=[];for(let k=1;k<ob.length;k++){at[k]=s.length;s+=k+' 0 obj\n'+ob[k]+'\nendobj\n'}
+      const xr=s.length;s+='xref\n0 '+ob.length+'\n0000000000 65535 f \n'+at.slice(1).map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+ob.length+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF';
+      return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:'application/pdf'})},
+    pages};
+  return me}
+function pdfTiles(d,p,x,y,u,labels){ /* x,y = top left of the drawing */
+  const X0=v=>x+(v-p.x0)*u,Y0=v=>y+(v-p.y0)*u;
+  const deco=o=>o.k==='t'?d.text(o.s,X0(o.x),Y0(o.y)+o.z*u*.34,o.z*u,'#212121','F1','c'):o.k==='b'?d.rect(X0(o.x),Y0(o.y),o.w*u,o.h*u,null,'#777777',.8,'3 3'):d.line([[X0(o.x1),Y0(o.y1)],[X0(o.x2),Y0(o.y2)]],'#212121',o.over?1.1:.8);
+  p.D.filter(o=>!o.over).forEach(deco);
+  p.T.forEach(t=>{const a=t.out?.38:1;d.rect(X0(t.x),Y0(t.y),t.w*u,t.h*u,mix(COL[t.t.d][t.t.s],a),mix('#212121',a),.7);
+    if(labels&&label(t.t)){const z=u*(t.t.d===2?1.3:.62);d.text(label(t.t),X0(t.x+t.w/2),Y0(t.y+t.h/2)+z*.34,z,t.out&&t.t.d===0&&t.t.s>0?'#777777':ink(t.t),'F1','c')}});
+  p.D.filter(o=>o.over).forEach(deco)}
+function makePdf(list,opt){
+  const d=Pdf(),W=PW-2*PM,qs=list.map(s=>s===opt.cur?{F:opt.F,v:opt.v}:{F:solve(s),v:V});let y;
+  const head=t=>{d.page();d.text(t,PM,PM+16,20,'#00642d','F2');y=PM+40};
+  if(opt.q){head(opt.title);
+    y=d.wrap(opt.eq?'Solve each equation. Use the tiles to show each step.':'Write down the equation that is shown by each set of algebra tiles. Solve it by showing how to get the letter on its own.',PM,y+4,W,12.5,'#212121','F1')+12;
+    const slot=Math.min(235,(PH-PM-y)/3-1);
+    qs.forEach((q,k)=>{V=q.v;const p=place(q.F[0]),w=p.x1-p.x0,h=p.y1-p.y0,u=Math.min(19,(W-28)/w,300/h),bh=Math.max(slot,h*u+(opt.eq?26:0)+95);
+      if(y+bh>PH-PM+2){d.page();y=PM}
+      d.text(k+1+'.',PM,y+14,13,'#212121','F2');let yy=y+2;
+      if(opt.eq){d.text(q.F[0].eq,PM+28,y+14,15);yy+=26}
+      pdfTiles(d,p,PM+28,yy,u,opt.labels);y+=bh})}
+  if(opt.s){head(opt.title+(opt.q?': worked solutions':''));
+    qs.forEach((q,k)=>{V=q.v;const ps=q.F.map(place),al=span(ps),tW=315,u=Math.min(15,tW/(al.x1-al.x0),230/Math.max(...ps.map(p=>p.y1-p.y0))),tx=PM+tW+20,wT=W-tW-20;
+      const rows=q.F.map((f,j)=>{const p={...ps[j],x0:al.x0,x1:al.x1},th=d.lines(f.title,wT,10.5,'F2')*13.5+(f.eq?d.lines(f.eq,wT,14)*19:0)+(f.ans?d.lines(f.ans,wT,16,'F2')*22:0)+(f.sub?d.lines(f.sub,wT,10)*13:0)+d.lines(f.note||'',wT,9.5)*12.5;
+        return{f,p,h:Math.max((p.y1-p.y0)*u,th)+20}});
+      const all=rows.reduce((a,r)=>a+r.h,30),need=all<PH-2*PM?all:30+rows[0].h+(rows[1]?rows[1].h:0);
+      if(y>PM+60&&y+need>PH-PM+14){d.page();y=PM}
+      d.text((qs.length>1?k+1+'.  ':'')+q.F[0].eq,PM,y+15,15,'#00642d','F2');y+=32;
+      rows.forEach((r,j)=>{if(y+r.h>PH-PM+14){d.page();y=PM}
+        if(j)d.line([[PM,y-9],[PM+W,y-9]],'#d5dad5',.7);
+        pdfTiles(d,r.p,PM,y,u,opt.labels);
+        let t=d.wrap(r.f.title,tx,y+10,wT,10.5,'#00642d','F2')+4;
+        if(r.f.eq&&!(r.f.ans&&r.f.eq===r.f.ans))t=d.wrap(r.f.eq,tx,t+2,wT,14,'#212121','F1');
+        if(r.f.ans)t=d.wrap(r.f.ans,tx,t+3,wT,16,'#00642d','F2');
+        if(r.f.sub)t=d.wrap(r.f.sub,tx,t-3,wT,10,'#212121','F1');
+        if(r.f.note)d.wrap(r.f.note,tx,t-2,wT,9.5,'#555555','F1');
+        y+=r.h});
+      y+=16})}
+  d.pages.forEach((p,k)=>{if(d.pages.length>1){p.push('BT 0.333 0.333 0.333 rg /F1 9 Tf '+(PW/2-12)+' 26 Td ('+(k+1)+' of '+d.pages.length+') Tj ET')}});
+  return d.blob()}
+</script>
+
+<script>
+{/* ---------- The board ---------- */
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const store={get(k){try{return localStorage.getItem('tiles-'+k)}catch{return null}},set(k,v){try{localStorage.setItem('tiles-'+k,v)}catch{}}};
+const EX={'One step':['x + 5 = 9','x + 4 = 1','3 = x - 7','3x = 12'],'Two steps':['2x + 3 = 11','3x - 2 = 7','10 - 2x = 4','2x + 1 = 6'],'Letter on both sides':['3x + 2 = x + 8','5 - x = 2x - 4'],'Brackets':['2(x + 3) = 10','3(x - 1) = x + 5'],'Squares':['x² = 9','x² + 5x + 6 = 0','x² + x = 6','x² - 4x = 0'],'Simplify':['3x + 4 - x - 6','x² + 2x - 3x + 1']};
+$('examples').insertAdjacentHTML('beforeend',Object.entries(EX).map(([g,l])=>'<optgroup label="'+g+'">'+l.map(e=>'<option>'+e.replace('-','−').replace('-','−')+'</option>').join('')+'</optgroup>').join(''));
+let log=[],timer=0,F=[],P=[],at=0,hid=false,cur='',v='x',seen=new Map();
+const setErr=m=>{$('err').hidden=!m;$('err').textContent=m||''};
+function load(src){
+  const keep=V;
+  try{clearTimeout(timer);const f=solve(src);P=f.map(place);log=[];F=f;v=V;cur=src;at=0;$('step').value='';hid=$('hide').checked;seen.forEach(e=>e.remove());seen.clear();setErr('');store.set('eq',src);draw();return true}
+  catch(e){V=keep;setErr(e.friendly?e.message:'I can’t read that. Try something like 2x + 3 = 11.');if(!e.friendly)console.error(e);return false}}
+function view(){const r=$('stage').getBoundingClientRect(),s=span(P),pad=.5;let w=s.x1-s.x0+2*pad,h=s.y1-s.y0+2*pad,x=s.x0-pad,y=s.y0-pad;
+  if(!r.width||!r.height)return;const u=Math.min(72,r.width/w,r.height/h),W=r.width/u,H=r.height/u;
+  $('svg').setAttribute('viewBox',[x-(W-w)/2,y-(H-h)/2,W,H].join(' '))}
+const dsvg=o=>o.k==='t'?'<text class="d" x="'+o.x+'" y="'+(o.y+o.z*.34)+'" font-size="'+o.z+'" text-anchor="middle" fill="#212121">'+svgt(o.s)+'</text>':o.k==='b'?'<rect class="d" x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.h+'" rx=".15" fill="none" stroke="#666" stroke-width=".06" stroke-dasharray=".25 .2"/>':'<line class="d" x1="'+o.x1+'" y1="'+o.y1+'" x2="'+o.x2+'" y2="'+o.y2+'" stroke="#212121" stroke-linecap="round" stroke-width="'+(o.over?.12:.06)+'"/>';
+const svgt=s=>bits(s).map(([t,i])=>i?'<tspan font-family="Cambria,Georgia,serif" font-style="italic">'+t+'</tspan>':esc(t)).join('');
+function draw(){
+  $('smsg').textContent='';$('step').disabled=$('try').disabled=hid;$('step').placeholder=F[0].R?'− 5,  ÷ 2  or  '+v+' = 5':'Type it more simply';
+  V=v;const f=F[at],p=P[at],end=at===F.length-1&&!hid;view();
+  $('deco').innerHTML=p.D.filter(o=>!o.over).map(dsvg).join('');$('over').innerHTML=p.D.filter(o=>o.over).map(dsvg).join('');
+  const live=new Set();
+  p.T.forEach(o=>{const t=o.t;live.add(t.id);let g=seen.get(t.id);
+    if(!g){g=document.createElementNS(NS,'g');g.setAttribute('class','t');g.innerHTML='<g class="in"><rect rx=".09" stroke="#212121" stroke-width=".06"/><text text-anchor="middle"></text></g>';$('tiles').append(g);seen.set(t.id,g)}
+    const inn=g.firstChild,r=inn.firstChild,x=inn.lastChild,z=t.d===2?1.3:.62;
+    if(f.flip&&g.dataset.s&&+g.dataset.s!==t.s)inn.setAttribute('class','flip');
+    g.dataset.s=t.s;g.style.transform='translate('+o.x+'px,'+o.y+'px)';g.style.opacity=o.out?.4:1;
+    r.style.width=o.w+'px';r.style.height=o.h+'px';r.style.fill=COL[t.d][t.s];
+    x.setAttribute('x',o.w/2);x.setAttribute('y',o.h/2+z*.34);x.setAttribute('font-size',z);x.setAttribute('fill',ink(t));x.innerHTML=$('lab').checked?svgt(label(t)):''});
+  seen.forEach((g,id)=>{if(!live.has(id)){g.remove();seen.delete(id)}});
+  $('cap').children[0].innerHTML=hid?(F[0].R?'What equation do these tiles show?':'What expression do these tiles show?'):html(f.title);
+  $('cap').children[1].innerHTML=hid?'':html(f.note||'');
+  $('work').innerHTML=hid?'':F.slice(0,at+1).map((q,k)=>{const prev=k?F[k-1].eq:'',same=q.eq===prev;
+    return'<li class="'+(k===at?'on ':'')+(q.ans?'ans':'')+'"><button data-k="'+k+'">'+(q.ans?'<b>'+html(q.ans)+'</b>'+(q.sub?'<span>'+html(q.sub)+'</span>':''):(q.eq&&!same?'<b>'+html(q.eq)+'</b>':'')+(k?'<span>'+html(q.title)+'</span>':''))+'</button></li>'}).join('');
+  $('work').lastElementChild?.scrollIntoView({block:'nearest'});
+  $('svg').setAttribute('aria-label',hid?'Algebra tiles':'Algebra tiles showing '+(f.eq||f.ans));
+  $('eq').value=hid?'':cur;$('eq').placeholder=hid?'Equation hidden':'Type an equation, e.g. x + 5 = 10';
+  $('next').textContent=hid?(F[0].R?'Show equation':'Show expression'):'Next step';$('next').disabled=end;$('all').disabled=end;$('back').disabled=$('again').disabled=!at&&(hid||!$('hide').checked);
+  $('count').textContent=hid?'':'Step '+at+' of '+(F.length-1)}
+const stop=()=>clearTimeout(timer);
+const go=k=>{stop();at=Math.max(0,Math.min(F.length-1,k));draw()};
+/* walk through frames one at a time, so a typed answer still shows how it happens */
+const walk=k=>{go(at+1);if(at<k)timer=setTimeout(()=>walk(k),1500)};
+const use=r=>{const q=r.F.map(place);F=r.F;P=q};
+$('own').onsubmit=e=>{e.preventDefault();stop();V=v;const text=$('step').value;
+  try{const r=ownStep(F,at,text),key=F[at];if(r.own)log=log.filter(l=>l.at<=at).concat({at,eq:key.eq,title:key.title,text});use(r);$('step').value='';r.to>at?walk(r.to):go(r.to)}
+  catch(x){V=v;if(!x.friendly)console.error(x);$('smsg').textContent=x.friendly?x.message:'I can’t read that step. Try − 5, ÷ 2, or a whole equation.';$('step').select()}};
+/* change method: work the same equation again, keeping the teacher's own steps and the place reached */
+const method=m=>{stop();METHOD=m;store.set('method',m);if(!cur)return;const was=F[at];let G=solve(cur),j=0;
+  for(const l of log){let k=G.findIndex((f,i)=>i>=j&&f.eq===l.eq&&f.title===l.title);if(k<0)k=G.findIndex((f,i)=>i>=j&&f.eq===l.eq);if(k<0)break;
+    try{const r=ownStep(G,k,l.text);G=r.F;j=r.to}catch{break}}
+  V=v;use({F:G});let k=was.ans?G.length-1:G.findIndex(f=>f.eq===was.eq&&f.title===was.title);if(k<0)k=G.findIndex(f=>f.eq===was.eq);go(k<0?Math.min(at,G.length-1):k)};
+for(const m of['pairs','take'])$('m'+m).onchange=()=>method(m);
+const next=()=>{if(hid){hid=false;draw()}else go(at+1)},back=()=>{stop();if(!at&&$('hide').checked){hid=true;draw()}else go(at-1)};
+$('form').onsubmit=e=>{e.preventDefault();if(hid&&!$('eq').value.trim())return;if(load($('eq').value)){$('eq').blur();$('next').focus({preventScroll:true})}};
+$('sq').onclick=()=>{const e=$('eq');e.setRangeText(V+'²',e.selectionStart,e.selectionEnd,'end');e.focus()};
+$('examples').onchange=e=>{if(e.target.value)load(e.target.value);e.target.value='';$('next').focus({preventScroll:true})};
+$('next').onclick=next;$('back').onclick=back;$('all').onclick=()=>{hid=false;go(F.length-1)};
+$('again').onclick=()=>{hid=$('hide').checked;go(0)};
+$('work').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.k)};
+$('hide').onchange=()=>{store.set('hide',$('hide').checked?1:'');hid=$('hide').checked&&at===0;draw()};
+$('lab').onchange=()=>{store.set('lab',$('lab').checked?'':'off');draw()};
+document.addEventListener('keydown',e=>{if($('dlg').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!/checkbox/.test(e.target.type))return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();next()}if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();back()}});
+if(!document.fullscreenEnabled)$('full').hidden=true;
+$('full').onclick=()=>{const q=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();q.catch(()=>{$('full').hidden=true})};
+document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'Leave full screen':'Full screen');
+const ro=new ResizeObserver(()=>P.length&&view());ro.observe($('stage'));
+
+/* PDF panel: in Claude it saves through the viewer, anywhere else it is an ordinary download */
+let dl;const inClaude=!!window.claude?.use;if(inClaude)dl=window.claude.use('downloads').catch(()=>null);
+const msg=(t,b)=>{$('pmsg').textContent=t;$('pmsg').className=b?'bad':''};
+const board=()=>cur.trim();
+$('openpdf').onclick=()=>{if(!$('plist').value.trim()||$('plist').dataset.auto===$('plist').value)$('plist').value=$('plist').dataset.auto=board();msg('');$('dlg').showModal()};
+$('padd').onclick=()=>{const l=$('plist').value.split('\n').filter(s=>s.trim());if(!l.includes(board()))l.push(board());$('plist').value=l.join('\n')};
+$('pclose').onclick=()=>$('dlg').close();
+$('psave').onclick=async()=>{
+  const list=$('plist').value.split('\n').map(s=>s.trim()).filter(Boolean),title=$('ptitle').value.trim()||'Algebra tiles';
+  if(!list.length)return msg('Type at least one equation.',1);
+  if(!$('pq').checked&&!$('ps').checked)return msg('Tick the question sheet, the worked solutions, or both.',1);
+  for(const s of list)try{solve(s)}catch(e){V=v;return msg('“'+s+'”: '+(e.friendly?e.message:'I can’t read that one.'),1)}
+  let blob;try{blob=makePdf(list,{title,q:$('pq').checked,s:$('ps').checked,eq:$('pe').checked,labels:$('lab').checked,cur:board(),F,v})}catch(e){console.error(e);return msg('The PDF could not be made.',1)}finally{V=v}
+  const filename=(title.replace(/[^\w .-]+/g,'').trim()||'Algebra tiles')+'.pdf';
+  try{if(inClaude){msg('Preparing the PDF…');const d=await dl;if(!d)return msg('This link can’t save files. Sign in to Claude, or use the downloaded copy of this page.',1);await d.save({filename,data:blob})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    msg('PDF ready. Open it to print.')}catch{msg('The PDF was not saved.',1)}};
+$('hide').checked=!!store.get('hide');$('lab').checked=store.get('lab')!=='off';
+if(store.get('method')==='take'){METHOD='take';$('mtake').checked=true}
+if(!load(store.get('eq')||'x + 5 = 10'))load('x + 5 = 10');
+}
+</script>
+</body></html>
